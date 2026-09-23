@@ -165,6 +165,7 @@ function updateBuffers()
     gl.bufferData(gl.ARRAY_BUFFER, flatten(colorPoints), gl.STATIC_DRAW);
 }
 
+// 렌더링
 function render()
 {
     gl.clear(gl.COLOR_BUFFER_BIT);

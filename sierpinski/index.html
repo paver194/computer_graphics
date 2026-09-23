@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Sierpinski Carpet</title>
+    <script id="vertex-shader" type="x-shader/x-vertex">
+        attribute vec4 vPosition;
+        attribute vec4 vColor;
+        varying vec4 fColor;
+
+        void main()
+        {
+            gl_Position = vPosition;
+            fColor = vColor;
+        }
+    </script>
+
+    <script id="fragment-shader" type="x-shader/x-fragment">
+        precision mediump float;
+        varying vec4 fColor;
+
+        void main()
+        {
+            gl_FragColor = fColor;
+        }
+    </script>
+
+    <script type="text/javascript" src="Common/webgl-utils.js"></script>
+    <script type="text/javascript" src="Common/initShaders.js"></script>
+    <script type="text/javascript" src="Common/MV.js"></script>
+    <script type="text/javascript" src="sierpinski.js"></script>
+</head>
+
+<body>
+
+    <h2>Sierpinski Carpet</h2>
+    <canvas id="gl-canvas" width="600" height="600">
+        Your browser does not support canvas.
+    </canvas>
+    <br><br>
+    
+    분할 횟수:
+    
+    <input
+        id="divideSlider"
+        type="range"
+        min="0"
+        max="5"
+        value="0"
+    >
+
+    <span id="divideValue">0</span>
+    <br><br>
+
+    색상:
+
+    <select id="mymenu">
+        <option>Black</option>
+        <option>Red</option>
+        <option>Yellow</option>
+        <option>Green</option>
+        <option selected>Blue</option>
+        <option>Magenta</option>
+        <option>Cyan</option>
+    </select>
+
+</body>
+</html>

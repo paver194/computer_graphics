@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>WebGL 3D 지구 모델링</title>
+    <link rel="stylesheet" href="earth.css">
+
+    <!-- Vertex Shader -->
+    <script id="vertex-shader" type="x-shader/x-vertex">
+        attribute vec4 vPosition;   // 정점의 3D 모델 좌표
+        attribute vec3 vNormal;     // 고도 변형이 반영된 정점 법선 벡터
+        attribute float vElevation; // 정규화된 지형 고도 값 (-1.0 ~ +1.0)
+        attribute vec2 vLatLon;     // 정점의 위도(x) 및 경도(y) 좌표
+
+        varying vec3 fNormal, fPosition;
+        varying float fElevation;
+        varying vec2 fLatLon;
+
+        uniform mat4 uModelViewMatrix, uProjectionMatrix;
+        uniform mat3 uNormalMatrix; // 비균등/회전 변환 시 법선 벡터 보정용 행렬
+
+        void main() {
+            // 모델 좌표를 카메라(뷰) 좌표계로 변환
+            vec4 posEye = uModelViewMatrix * vPosition;
+            fPosition = posEye.xyz;
+
+            // 법선 벡터를 카메라 좌표계 기준으로 변환 및 정규화
+            fNormal = normalize(uNormalMatrix * vNormal);
+
+            // Fragment Shader에서 지형 색상을 결정하기 위해 고도·위경도 전달
+            fElevation = vElevation;
+            fLatLon = vLatLon;
+
+            // 투영 행렬을 곱해 최종 클립 공간(Clip Space) 좌표 출력
+            gl_Position = uProjectionMatrix * posEye;
+        }
+    </script>
+
+    <!-- Fragment Shader -->
+    <script id="fragment-shader" type="x-shader/x-fragment">
+        precision mediump float;
+
+        varying vec3 fNormal, fPosition;
+        varying float fElevation;
+        varying vec2 fLatLon;
+
+        uniform vec4 uLightPosition; // 카메라 좌표계 기준 태양 광원 위치
+        uniform vec3 uLightColor;    // 태양 고도에 따라 변하는 광원 색상
+
+        // 고도(elev)와 위도(lat)를 기반으로 해양 및 육지 지형의 기본 색상을 반환하는 함수
+        vec3 getTerrainColor(float elev, float lat) {
+            // 해양 영역 (elev < 0.0): 깊이에 따라 심해에서 얕은 바다 색으로 보간
+            if (elev < 0.0) {
+                return mix(vec3(0.02, 0.12, 0.35), vec3(0.10, 0.45, 0.72), clamp(1.0 + elev, 0.0, 1.0));
+            }
+
+            // 육지 영역 (elev >= 0.0): 고도 상승에 따라 평야 -> 고원 -> 만년설 순으로 색상 전환
+            vec3 lowland  = vec3(0.18, 0.50, 0.22); // 저지대 평야 및 삼림 (녹색)
+            vec3 highland = vec3(0.52, 0.42, 0.28); // 중·고지대 고원 및 산맥 (갈색)
+            vec3 snow     = vec3(0.95, 0.97, 1.00); // 고산 만년설 및 극지방 빙하 (백색)
+
+            vec3 color = mix(lowland, highland, smoothstep(0.1, 0.55, elev));
+            color = mix(color, snow, smoothstep(0.65, 0.88, elev));
+
+            // 위도 66도 이상의 고위도 극지방은 고도와 무관하게 빙설 색상 적용
+            color = mix(color, snow, smoothstep(66.0, 78.0, abs(lat)));
+            return color;
+        }
+
+        void main() {
+            // Phong 조명 계산을 위한 단위 벡터 설정 (N: 법선, V: 시선, L: 광원, R: 반사)
+            vec3 N = normalize(fNormal);
+            vec3 V = normalize(-fPosition);
+            vec3 L = normalize(uLightPosition.xyz - fPosition);
+            vec3 R = reflect(-L, N);
+
+            // 지표면 기본 색상 및 확산광(Diffuse) 계수 계산
+            vec3 albedo = getTerrainColor(fElevation, fLatLon.x);
+            float diff = max(dot(N, L), 0.0);
+
+            // 재질 특성 구분: 바다는 수면 정반사(Specular)를 강하게, 육지는 매트하게 설정
+            float specStr = (fElevation < 0.0) ? 0.6 : 0.12;
+            float shininess = (fElevation < 0.0) ? 45.0 : 12.0;
+            float spec = pow(max(dot(V, R), 0.0), shininess) * specStr;
+
+            // 최종 색상 = 주변광(Ambient) + 확산광(Diffuse) + 정반사광(Specular)
+            vec3 finalColor = 0.15 * albedo + (diff * albedo + spec * diff) * uLightColor;
+            gl_FragColor = vec4(finalColor, 1.0);
+        }
+    </script>
+
+    <!-- 예제 코드 WebGL 유틸리티 스크립트 및 메인 로직 -->
+    <script src="webgl-utils.js"></script>
+    <script src="initShaders.js"></script>
+    <script src="MV.js"></script>
+    <script src="earth.js"></script>
+</head>
+<body>
+    <h3>WebGL 3D 지구 모델링</h3>
+    <div class="wrap">
+        <!-- 3D 지구 렌더링 캔버스 -->
+        <canvas id="gl-canvas" width="720" height="580"></canvas>
+
+        <!-- 시뮬레이션 제어 UI 패널 -->
+        <div class="panel">
+            <button id="btn-toggle-earth">지구 자전: ON</button>
+            <div class="row">
+                <label><span>자전 속도</span><span id="val-rot-speed">0.40</span></label>
+                <input type="range" id="slider-rot-speed" min="0" max="2.0" step="0.05" value="0.4">
+            </div>
+            <div class="row">
+                <label><span>태양 경도 (조명 방향)</span><span id="val-sun-angle">35°</span></label>
+                <input type="range" id="slider-sun-angle" min="-180" max="180" step="1" value="35">
+            </div>
+            <div class="row">
+                <label><span>태양 고도 (조명 높이)</span><span id="val-sun-elev">15°</span></label>
+                <input type="range" id="slider-sun-elev" min="-60" max="60" step="1" value="15">
+            </div>
+            <div class="row">
+                <label><span>지형 고도 배율</span><span id="val-elev-scale">0.12</span></label>
+                <input type="range" id="slider-elev-scale" min="0.0" max="0.30" step="0.01" value="0.12">
+            </div>
+            <button id="btn-reset-view">시점 초기화</button>
+            <div>* 마우스 드래그: 회전 / 휠: 확대·축소</div>
+        </div>
+    </div>
+</body>
+</html>

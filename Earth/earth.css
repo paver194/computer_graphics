@@ -1,0 +1,47 @@
+/* 전체 페이지 및 UI 패널 기본 레이아웃 스타일 */
+body {
+    font-family: 'Malgun Gothic', sans-serif;
+    margin: 20px;
+    background: #111;
+    color: #eee;
+}
+
+.wrap {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+canvas {
+    border: 1px solid #444;
+    background: #000;
+    cursor: grab;
+}
+
+.panel {
+    width: 250px;
+    background: #1e1e1e;
+    padding: 14px;
+    border: 1px solid #444;
+    font-size: 13px;
+}
+
+.row {
+    margin-bottom: 12px;
+}
+
+.row label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+input[type="range"], button {
+    width: 100%;
+}
+
+button {
+    padding: 7px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
